@@ -1,0 +1,92 @@
+:root {
+  --fondo: #eef3f1;
+  --panel: #ffffff;
+  --tinta: #12312d;
+  --tenue: #51696a;
+  --linea: #c9d6d2;
+  --mar: #0b5f59;
+  --ocupada: #1f5f99;
+  --listo: #a34700;
+  font-family: system-ui, sans-serif;
+  color: var(--tinta);
+  background: var(--fondo);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 48px; }
+h1 { font-size: 1.75rem; margin: 8px 0 16px; }
+h2 { font-size: 1.1rem; margin: 0 0 12px; }
+h3 { font-size: 0.95rem; color: var(--tenue); margin: 16px 0 8px; }
+ul { list-style: none; margin: 10px 0; padding: 0; }
+li em { display: block; color: var(--listo); font-size: 0.9rem; }
+
+button, input { font: inherit; color: inherit; min-height: 44px; border-radius: 8px; }
+button { border: 1px solid var(--linea); background: var(--panel); padding: 8px 14px; cursor: pointer; }
+button:hover:enabled { border-color: var(--mar); }
+button:disabled { opacity: 0.55; cursor: not-allowed; }
+:focus-visible { outline: 3px solid #e59a2f; outline-offset: 2px; }
+input { width: 100%; border: 1px solid #7d918d; background: #fff; padding: 8px 10px; }
+label { display: grid; gap: 4px; font-size: 0.95rem; }
+.principal { background: var(--mar); border-color: var(--mar); color: #fff; font-weight: 600; }
+.enlace { border: 0; background: none; padding: 8px 0; text-decoration: underline; }
+.ancho { width: 100%; }
+.tenue { color: var(--tenue); }
+.error { background: #fde8e4; color: #8a1c0c; padding: 12px; border-radius: 8px; }
+.entre { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.fila { display: flex; flex-wrap: wrap; gap: 8px; }
+.exito { background: #dff2e6; color: #14502b; padding: 12px; border-radius: 8px; }
+.tarjeta { background: var(--panel); border: 1px solid var(--linea); border-radius: 12px; padding: 16px; margin-bottom: 12px; }
+
+.barra { display: flex; align-items: center; gap: 16px; background: var(--tinta); color: #fff; padding: 6px 16px; }
+.barra nav { display: flex; gap: 4px; flex: 1; }
+.barra img { border-radius: 8px; box-shadow: 0 0 0 1px #ffffff40; }
+.barra a { color: #d5e5e1; text-decoration: none; padding: 12px 10px; }
+.barra a.activo { color: #fff; box-shadow: inset 0 -3px #e59a2f; }
+
+.entrar { max-width: 360px; padding-top: 12vh; }
+.entrar h1 { font-size: 2.5rem; margin: 0; }
+.entrar form { display: grid; gap: 14px; margin: 24px 0; }
+
+.mesas { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+.mesa { display: grid; gap: 2px; padding: 18px; text-align: left; border-radius: 12px; }
+.mesa strong { font-size: 2rem; line-height: 1; }
+.mesa[data-estado='ocupada'] { background: var(--ocupada); color: #fff; }
+.mesa[data-estado='listo'] { background: var(--listo); color: #fff; }
+
+.toma { display: grid; gap: 20px; }
+.productos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.producto { display: grid; text-align: left; }
+.linea { border-bottom: 1px solid var(--linea); padding-bottom: 12px; margin-bottom: 12px; }
+.contador { display: flex; align-items: center; gap: 8px; }
+.contador button { width: 44px; padding: 0; }
+.linea input { margin-top: 8px; }
+.total { font-size: 1.2rem; margin: 12px 0; }
+.etiqueta { font-weight: 600; }
+.etiqueta[data-estado='listo'] { color: var(--listo); }
+
+.cobro { display: grid; gap: 12px; border-top: 1px solid var(--linea); margin-top: 12px; padding-top: 12px; }
+.cobro p { margin: 0; }
+.cuentas { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; margin: 0; }
+.cuentas dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+form.tarjeta label { margin-bottom: 12px; }
+form.nuevo label { margin-bottom: 0; }
+.bitacora li { display: grid; padding: 8px 0; border-top: 1px solid var(--linea); }
+
+.columnas { display: grid; gap: 20px; }
+.nuevo { display: grid; gap: 12px; align-items: end; }
+.lista li { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--linea); }
+.lista button { grid-column: 1 / -1; justify-self: start; }
+
+@media (min-width: 760px) {
+  .toma { grid-template-columns: 1fr 340px; align-items: start; }
+  .cuenta { position: sticky; top: 16px; }
+  .columnas { grid-template-columns: repeat(3, 1fr); }
+  .nuevo { grid-template-columns: 2fr 1fr 1fr auto; }
+  .lista li { grid-template-columns: 1fr 90px 170px; }
+  .lista button { grid-column: auto; justify-self: stretch; }
+}
+@media (max-width: 480px) {
+  .barra { gap: 8px; }
+  .barra a { padding: 12px 7px; }
+  .quien { display: none; }
+}
