@@ -13,25 +13,13 @@ const solo = (...roles: Rol[]): CanActivateFn => () => {
 
 export const routes: Routes = [
   { path: 'entrar', loadComponent: () => import('./paginas/entrar').then((m) => m.Entrar) },
-  {
-    path: 'salon',
-    canActivate: [solo('admin', 'mesero')],
-    loadComponent: () => import('./paginas/salon').then((m) => m.Salon),
-  },
-  {
-    path: 'cocina',
-    canActivate: [solo('admin', 'cocina')],
-    loadComponent: () => import('./paginas/cocina').then((m) => m.Cocina),
-  },
-  {
-    path: 'caja',
-    canActivate: [solo('admin')],
-    loadComponent: () => import('./paginas/caja').then((m) => m.Caja),
-  },
-  {
-    path: 'carta',
-    canActivate: [solo('admin')],
-    loadComponent: () => import('./paginas/carta').then((m) => m.Carta),
-  },
+  { path: 'menu/:codigo', loadComponent: () => import('./paginas/menu').then((m) => m.MenuPublico) },
+  { path: 'salon', canActivate: [solo('admin', 'mesero')], loadComponent: () => import('./paginas/salon').then((m) => m.Salon) },
+  { path: 'cocina', canActivate: [solo('admin', 'cocina')], loadComponent: () => import('./paginas/cocina').then((m) => m.Cocina) },
+  { path: 'caja', canActivate: [solo('admin')], loadComponent: () => import('./paginas/caja').then((m) => m.Caja) },
+  { path: 'carta', canActivate: [solo('admin')], loadComponent: () => import('./paginas/carta').then((m) => m.Carta) },
+  { path: 'inventario', canActivate: [solo('admin')], loadComponent: () => import('./paginas/inventario').then((m) => m.Inventario) },
+  { path: 'compras', canActivate: [solo('admin')], loadComponent: () => import('./paginas/compras').then((m) => m.Compras) },
+  { path: 'reportes', canActivate: [solo('admin')], loadComponent: () => import('./paginas/reportes').then((m) => m.Reportes) },
   { path: '**', redirectTo: 'salon' },
 ];

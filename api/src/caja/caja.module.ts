@@ -1,38 +1,40 @@
-import { Body, Controller, Get, Module, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Module, Param, ParseIntPipe, Post } from '@nestjs/common';
 import { ApiBearerAuth } from '@nestjs/swagger';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { Roles } from '../auth/auth.guard.js';
 import { UsuarioActual, type Sesion } from '../auth/usuario-actual.js';
-import { AbrirCajaDto, CerrarCajaDto } from './caja.dto.js';
-import { Bitacora, Caja, Pago } from './caja.entity.js';
+import { AbrirCajaDto, CerrarCajaDto, CobrarDto } from './caja.dto.js';
 import { CajaService } from './caja.service.js';
 
 @ApiBearerAuth()
-@Roles('admin')
-@Controller('caja')
+@Controller()
 export class CajaController {
   constructor(private readonly caja: CajaService) {}
 
-  @Get()
-  resumen() {
-    return this.caja.resumen();
+  @Roles('admin')
+  @Get('caja')
+  resumen(@UsuarioActual() { sucursalId }: Sesion) {
+    return this.caja.resumen(sucursalId);
   }
 
-  @Post('abrir')
+  @Roles('admin')
+  @Post('caja/abrir')
   abrir(@Body() datos: AbrirCajaDto, @UsuarioActual() sesion: Sesion) {
     return this.caja.abrir(datos.inicial, sesion);
   }
 
-  @Post('cerrar')
+  @Roles('admin')
+  @Post('caja/cerrar')
   cerrar(@Body() datos: CerrarCajaDto, @UsuarioActual() sesion: Sesion) {
     return this.caja.cerrar(datos.contado, sesion);
   }
+
+  @Roles('mesero')
+  @Post('pedidos/:id/cobrar')
+  @HttpCode(200)
+  cobrar(@Param('id', ParseIntPipe) id: number, @Body() datos: CobrarDto, @UsuarioActual() sesion: Sesion) {
+    return this.caja.cobrar(id, datos, sesion);
+  }
 }
 
-@Module({
-  imports: [TypeOrmModule.forFeature([Caja, Pago, Bitacora])],
-  controllers: [CajaController],
-  providers: [CajaService],
-  exports: [CajaService],
-})
+@Module({ controllers: [CajaController], providers: [CajaService] })
 export class CajaModule {}

@@ -1,9 +1,10 @@
-import { Module } from '@nestjs/common';
+import { Global, Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthController } from './auth.controller.js';
 import { AuthGuard } from './auth.guard.js';
+import { AutorizacionService } from './autorizacion.service.js';
 import { Usuario } from './usuario.entity.js';
 
 function secretoJwt(): string {
@@ -12,6 +13,7 @@ function secretoJwt(): string {
   return 'solo-para-desarrollo';
 }
 
+@Global()
 @Module({
   imports: [
     TypeOrmModule.forFeature([Usuario]),
@@ -20,6 +22,7 @@ function secretoJwt(): string {
     }),
   ],
   controllers: [AuthController],
-  providers: [{ provide: APP_GUARD, useClass: AuthGuard }],
+  providers: [{ provide: APP_GUARD, useClass: AuthGuard }, AutorizacionService],
+  exports: [AutorizacionService],
 })
 export class AuthModule {}

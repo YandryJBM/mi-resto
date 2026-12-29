@@ -1,56 +1,63 @@
-import { DatePipe } from '@angular/common';
 import { Component, computed, inject } from '@angular/core';
-import { AccionPedido, Estado, Pedido } from '../modelos';
+import { Api } from '../api';
+import { Avisos } from '../avisos';
+import { Comanda, Pedido } from '../modelos';
 import { PedidosEnVivo } from '../pedidos-en-vivo';
 import { Sesion } from '../sesion';
+import { VerAvisos } from '../ver-avisos';
 
-const COLUMNAS: { estado: Estado; titulo: string; accion?: AccionPedido; boton?: string }[] = [
-  { estado: 'pendiente', titulo: 'Por preparar', accion: 'tomar', boton: 'Tomar pedido' },
-  { estado: 'preparando', titulo: 'En preparación', accion: 'listo', boton: 'Marcar listo' },
-  { estado: 'listo', titulo: 'Listos para servir' },
-];
+/** Desde estos minutos la comanda se marca como demorada. */
+const DEMORADA = 15;
+
+const COLUMNAS = [
+  { estado: 'pendiente', titulo: 'Por preparar', accion: 'tomar', boton: 'Tomar' },
+  { estado: 'preparando', titulo: 'En preparación', accion: 'lista', boton: 'Marcar lista' },
+  { estado: 'listo', titulo: 'Listas', accion: null, boton: '' },
+] as const;
 
 @Component({
   selector: 'app-cocina',
-  imports: [DatePipe],
-  providers: [PedidosEnVivo],
+  imports: [VerAvisos],
+  providers: [PedidosEnVivo, Avisos],
   template: `
     <main>
-      <h1>Cocina</h1>
-      @if (pedidos.error() || pedidos.aviso(); as mensaje) {
-        <p class="error" role="alert">{{ mensaje }}</p>
+      <h1>{{ estacion === 'bar' ? 'Bar' : 'Cocina' }}</h1>
+      @if (pedidos.sinConexion()) {
+        <p class="error" role="alert">{{ pedidos.sinConexion() }}</p>
       }
+      <app-avisos />
       <div class="columnas">
         @for (c of columnas(); track c.estado) {
           <section>
-            <h2>{{ c.titulo }} ({{ c.pedidos.length }})</h2>
-            @for (p of c.pedidos; track p.id) {
-              <article class="tarjeta" [attr.data-estado]="p.estado">
+            <h2>{{ c.titulo }} ({{ c.lista.length }})</h2>
+            @for (x of c.lista; track x.comanda.id) {
+              <article class="tarjeta" [class.demorada]="c.accion && x.minutos >= demorada">
                 <div class="entre">
-                  <strong>Mesa {{ p.mesa.numero }}</strong>
-                  <span class="tenue">{{ p.creadoEn | date: 'HH:mm' }}</span>
+                  <strong>{{ x.pedido.mesa ? 'Mesa ' + x.pedido.mesa.numero : (x.pedido.tipo === 'llevar' ? 'Para llevar: ' : 'Domicilio: ') + x.pedido.cliente }}</strong>
+                  <span>{{ x.minutos }} min</span>
                 </div>
+                @if (!estacion) {
+                  <span class="tenue">{{ x.comanda.estacion }}</span>
+                }
                 <ul>
-                  @for (i of p.items; track i.id) {
+                  @for (i of x.comanda.items; track i.id) {
                     <li>
                       {{ i.cantidad }} × {{ i.nombre }}
-                      @if (i.nota) {
-                        <em>{{ i.nota }}</em>
+                      @if (i.extras || i.nota) {
+                        <em>{{ i.extras }}{{ i.extras && i.nota ? '. ' : '' }}{{ i.nota }}</em>
                       }
                     </li>
                   }
                 </ul>
-                @if (p.cocinero) {
-                  <p class="tenue">Lo prepara {{ p.cocinero }}</p>
+                @if (x.comanda.cocinero) {
+                  <p class="tenue">Prepara {{ x.comanda.cocinero }}</p>
                 }
-                @if (c.accion; as accion) {
-                  @if (puedeMover(p)) {
-                    <button class="principal ancho" (click)="pedidos.mover(p, accion)">{{ c.boton }}</button>
-                  }
+                @if (c.accion && puedeMover(x.comanda)) {
+                  <button class="principal ancho" [disabled]="avisos.ocupado()" (click)="mover(x.comanda, c.accion)">{{ c.boton }}</button>
                 }
               </article>
             } @empty {
-              <p class="tenue">Sin pedidos.</p>
+              <p class="tenue">Nada por aquí.</p>
             }
           </section>
         }
@@ -59,15 +66,34 @@ const COLUMNAS: { estado: Estado; titulo: string; accion?: AccionPedido; boton?:
   `,
 })
 export class Cocina {
-  protected readonly pedidos = inject(PedidosEnVivo);
+  private readonly api = inject(Api);
   private readonly sesion = inject(Sesion);
-  protected readonly columnas = computed(() =>
-    COLUMNAS.map((c) => ({ ...c, pedidos: this.pedidos.lista().filter((p) => p.estado === c.estado) })),
-  );
+  protected readonly avisos = inject(Avisos);
+  protected readonly pedidos = inject(PedidosEnVivo);
+  protected readonly demorada = DEMORADA;
+  /** Vacía para el administrador, que ve todas las estaciones. */
+  protected readonly estacion = this.sesion.actual()?.estacion;
 
-  /** Un pedido tomado solo lo termina quien lo tomó, o el administrador. */
-  protected puedeMover(pedido: Pedido) {
+  protected readonly columnas = computed(() => {
+    const todas = this.pedidos.lista().flatMap((pedido: Pedido) =>
+      pedido.comandas
+        .filter((c) => !this.estacion || c.estacion === this.estacion)
+        .map((comanda) => ({
+          pedido,
+          comanda,
+          minutos: Math.max(0, Math.floor((this.pedidos.ahora() - Date.parse(pedido.creadoEn)) / 60_000)),
+        })),
+    );
+    return COLUMNAS.map((c) => ({ ...c, lista: todas.filter((x) => x.comanda.estado === c.estado) }));
+  });
+
+  /** Una comanda tomada solo la termina quien la tomó, o el administrador. */
+  protected puedeMover(comanda: Comanda) {
     const s = this.sesion.actual();
-    return !pedido.cocinero || s?.rol === 'admin' || s?.usuario === pedido.cocinero;
+    return !comanda.cocinero || s?.rol === 'admin' || s?.usuario === comanda.cocinero;
+  }
+
+  protected mover(comanda: Comanda, accion: 'tomar' | 'lista') {
+    this.avisos.ejecutar(this.api.moverComanda(comanda.id, accion), () => this.pedidos.recargar());
   }
 }
