@@ -1,142 +1,116 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { Api, mensajeDeError } from '../api';
-import { DineroPipe } from '../dinero.pipe';
-import { Mesa, METODOS, Metodo, Pedido, Producto } from '../modelos';
-import { PedidosEnVivo } from '../pedidos-en-vivo';
+import { Api } from '../api';
+import { Avisos } from '../avisos';
+import { DineroPipe } from '../dinero';
+import { Mesa, Pedido, Tipo } from '../modelos';
+import { estaListo, PedidosEnVivo } from '../pedidos-en-vivo';
+import { VerAvisos } from '../ver-avisos';
+import { Cuenta } from './cuenta';
+import { TomarPedido } from './tomar-pedido';
 
-interface Linea {
-  producto: Producto;
-  cantidad: number;
-  nota: string;
+/** Dónde se está atendiendo: una mesa o un cliente que lleva su pedido. */
+export interface Destino {
+  tipo: Tipo;
+  mesa?: Mesa;
 }
 
 @Component({
   selector: 'app-salon',
-  imports: [DineroPipe],
-  providers: [PedidosEnVivo],
-  templateUrl: './salon.html',
+  imports: [Cuenta, TomarPedido, VerAvisos, DineroPipe],
+  providers: [PedidosEnVivo, Avisos],
+  template: `
+    <main>
+      @if (pedidos.sinConexion()) {
+        <p class="error" role="alert">{{ pedidos.sinConexion() }}</p>
+      }
+      <app-avisos />
+
+      @if (pedidoAbierto(); as p) {
+        <button class="enlace" (click)="volver()">← Salón</button>
+        <h1>{{ p.cliente }}</h1>
+        <app-cuenta [pedido]="p" (cambio)="pedidos.recargar()" />
+      } @else if (destino(); as d) {
+        <button class="enlace" (click)="volver()">← Salón</button>
+        <h1>{{ d.mesa ? 'Mesa ' + d.mesa.numero : d.tipo === 'llevar' ? 'Para llevar' : 'A domicilio' }}</h1>
+        @for (p of d.mesa ? pedidosDe(d.mesa) : []; track p.id) {
+          <app-cuenta [pedido]="p" (cambio)="pedidos.recargar()" />
+        }
+        <app-tomar-pedido [destino]="d" (enviado)="enviado($event)" />
+      } @else {
+        <h1>Salón</h1>
+        <div class="fila accesos">
+          <button (click)="abrir({ tipo: 'llevar' })">Pedido para llevar</button>
+          <button (click)="abrir({ tipo: 'domicilio' })">Pedido a domicilio</button>
+        </div>
+        @if (sinMesa().length) {
+          <h2>Para llevar y domicilio</h2>
+          <div class="mesas">
+            @for (p of sinMesa(); track p.id) {
+              <button class="mesa" [attr.data-estado]="listo(p) ? 'listo' : 'ocupada'" (click)="abrirPedido(p)">
+                <b>{{ p.cliente }}</b>
+                <span>{{ p.tipo }}, {{ p.total | dinero }}</span>
+                <span>{{ listo(p) ? 'pedido listo' : 'en preparación' }}</span>
+              </button>
+            }
+          </div>
+        }
+        @if (mesas().length) {
+          <h2>Mesas</h2>
+        }
+        <div class="mesas">
+          @for (m of mesas(); track m.id) {
+            <button class="mesa" [attr.data-estado]="estadoDe(m)" (click)="abrir({ tipo: 'mesa', mesa: m })">
+              <strong>{{ m.numero }}</strong>
+              <span>{{ m.puestos }} puestos</span>
+              <span>{{ estadoDe(m) === 'listo' ? 'pedido listo' : estadoDe(m) }}</span>
+            </button>
+          }
+        </div>
+      }
+    </main>
+  `,
 })
 export class Salon {
-  private readonly api = inject(Api);
+  private readonly avisos = inject(Avisos);
   protected readonly pedidos = inject(PedidosEnVivo);
+  protected readonly mesas = toSignal(inject(Api).mesas(), { initialValue: [] });
+  protected readonly destino = signal<Destino | null>(null);
+  private readonly pedidoId = signal<number | null>(null);
 
-  protected readonly mesas = toSignal(this.api.mesas(), { initialValue: [] });
-  private readonly productos = signal<Producto[]>([]);
-
-  protected readonly mesa = signal<Mesa | null>(null);
-  protected readonly lineas = signal<Linea[]>([]);
-  protected readonly error = signal('');
-  protected readonly enviando = signal(false);
-  /** Se crea al abrir la mesa y solo cambia cuando el pedido ya se guardó. */
-  private clave = crypto.randomUUID();
-
-  protected readonly metodos = METODOS;
-  protected readonly cobrando = signal<Pedido | null>(null);
-  protected readonly metodo = signal<Metodo>('efectivo');
-  protected readonly recibido = signal(0);
-  protected readonly vuelto = signal('');
-
-  protected readonly total = computed(() =>
-    this.lineas().reduce((suma, l) => suma + l.producto.precio * l.cantidad, 0),
-  );
-
-  protected readonly categorias = computed(() => {
-    const grupos = new Map<string, Producto[]>();
-    for (const p of this.productos()) grupos.set(p.categoria, [...(grupos.get(p.categoria) ?? []), p]);
-    return [...grupos].map(([nombre, productos]) => ({ nombre, productos }));
-  });
-
-  private readonly porMesa = computed(() => {
-    const grupos = new Map<number, Pedido[]>();
-    for (const p of this.pedidos.lista()) grupos.set(p.mesa.id, [...(grupos.get(p.mesa.id) ?? []), p]);
-    return grupos;
-  });
+  protected readonly pedidoAbierto = computed(() => this.pedidos.lista().find((p) => p.id === this.pedidoId()));
+  protected readonly sinMesa = computed(() => this.pedidos.lista().filter((p) => !p.mesa));
+  protected readonly listo = estaListo;
 
   protected pedidosDe(mesa: Mesa) {
-    return this.porMesa().get(mesa.id) ?? [];
+    return this.pedidos.lista().filter((p) => p.mesa?.id === mesa.id);
   }
 
   protected estadoDe(mesa: Mesa) {
     const pedidos = this.pedidosDe(mesa);
     if (!pedidos.length) return 'libre';
-    return pedidos.some((p) => p.estado === 'listo') ? 'listo' : 'ocupada';
+    return pedidos.some(estaListo) ? 'listo' : 'ocupada';
   }
 
-  protected abrir(mesa: Mesa) {
-    this.mesa.set(mesa);
-    this.lineas.set([]);
-    this.clave = crypto.randomUUID();
-    this.cobrando.set(null);
-    this.vuelto.set('');
-    this.error.set('');
-    this.pedidos.aviso.set('');
-    this.api.productos().subscribe({
-      next: (p) => this.productos.set(p),
-      error: (e) => this.error.set(mensajeDeError(e)),
-    });
+  protected abrir(destino: Destino) {
+    this.avisos.limpiar();
+    this.destino.set(destino);
   }
 
-  protected sumar(producto: Producto, cambio: number) {
-    this.lineas.update((lineas) => {
-      if (!lineas.some((l) => l.producto.id === producto.id)) {
-        return [...lineas, { producto, cantidad: 1, nota: '' }];
-      }
-      return lineas
-        .map((l) => (l.producto.id === producto.id ? { ...l, cantidad: l.cantidad + cambio } : l))
-        .filter((l) => l.cantidad > 0);
-    });
+  protected abrirPedido(pedido: Pedido) {
+    this.avisos.limpiar();
+    this.pedidoId.set(pedido.id);
   }
 
-  protected anotar(producto: Producto, nota: string) {
-    this.lineas.update((ls) => ls.map((l) => (l.producto.id === producto.id ? { ...l, nota } : l)));
+  protected volver() {
+    this.avisos.limpiar();
+    this.destino.set(null);
+    this.pedidoId.set(null);
   }
 
-  protected empezarCobro(pedido: Pedido) {
-    this.cobrando.set(pedido);
-    this.metodo.set('efectivo');
-    this.recibido.set(pedido.total);
-    this.vuelto.set('');
-    this.error.set('');
-  }
-
-  protected cobrar(pedido: Pedido) {
-    if (this.enviando()) return;
-    this.enviando.set(true);
-    const recibido = this.metodo() === 'efectivo' ? this.recibido() : undefined;
-    this.api.cobrar(pedido.id, this.metodo(), recibido).subscribe({
-      next: (r) => {
-        this.enviando.set(false);
-        this.cobrando.set(null);
-        this.vuelto.set(`Pedido ${pedido.id} cobrado. Vuelto: ${new DineroPipe().transform(r.vuelto)}`);
-        this.pedidos.recargar();
-      },
-      error: (e) => {
-        this.enviando.set(false);
-        this.error.set(mensajeDeError(e));
-        this.pedidos.recargar();
-      },
-    });
-  }
-
-  protected enDolares(texto: string) {
-    return Math.round(Number(texto) * 100);
-  }
-
-  protected enviar(mesa: Mesa) {
-    if (this.enviando()) return;
-    this.enviando.set(true);
-    const items = this.lineas().map((l) => ({ productoId: l.producto.id, cantidad: l.cantidad, nota: l.nota }));
-    this.api.crearPedido(this.clave, mesa.id, items).subscribe({
-      next: () => {
-        this.enviando.set(false);
-        this.mesa.set(null);
-        this.pedidos.recargar();
-      },
-      error: (e) => {
-        this.enviando.set(false);
-        this.error.set(mensajeDeError(e));
-      },
-    });
+  protected enviado(pedido: Pedido) {
+    this.volver();
+    this.avisos.exito.set(`Pedido ${pedido.id} enviado a preparar.`);
+    this.pedidos.recargar();
   }
 }

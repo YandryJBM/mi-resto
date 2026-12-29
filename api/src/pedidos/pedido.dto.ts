@@ -3,7 +3,9 @@ import { Type } from 'class-transformer';
 import {
   ArrayNotEmpty,
   IsArray,
+  IsIn,
   IsInt,
+  IsNotEmpty,
   IsOptional,
   IsString,
   IsUUID,
@@ -12,6 +14,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { TIPOS, type Tipo } from './pedido.entity.js';
 
 export class ItemDto {
   @ApiProperty({ example: 1 })
@@ -24,7 +27,13 @@ export class ItemDto {
   @Max(99)
   cantidad: number;
 
-  @ApiProperty({ required: false, example: 'sin cebolla' })
+  @ApiProperty({ type: [Number], required: false })
+  @IsOptional()
+  @IsArray()
+  @IsInt({ each: true })
+  modificadores?: number[];
+
+  @ApiProperty({ required: false, example: 'bien caliente' })
   @IsOptional()
   @IsString()
   @MaxLength(120)
@@ -36,9 +45,20 @@ export class CrearPedidoDto {
   @IsUUID()
   clave: string;
 
-  @ApiProperty({ example: 1 })
+  @ApiProperty({ enum: TIPOS })
+  @IsIn(TIPOS)
+  tipo: Tipo;
+
+  @ApiProperty({ required: false, description: 'Obligatoria si el tipo es mesa' })
+  @IsOptional()
   @IsInt()
-  mesaId: number;
+  mesaId?: number;
+
+  @ApiProperty({ required: false, description: 'Obligatorio para llevar y domicilio' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  cliente?: string;
 
   @ApiProperty({ type: [ItemDto] })
   @IsArray()
@@ -46,4 +66,17 @@ export class CrearPedidoDto {
   @ValidateNested({ each: true })
   @Type(() => ItemDto)
   items: ItemDto[];
+}
+
+export class AnularDto {
+  @ApiProperty({ example: 'El cliente se fue' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
+  motivo: string;
+
+  @ApiProperty({ required: false, description: 'Obligatorio si ya se empezó a preparar' })
+  @IsOptional()
+  @IsString()
+  pin?: string;
 }

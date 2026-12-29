@@ -1,19 +1,19 @@
 import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
-import { Observable } from 'rxjs';
-import { Api, mensajeDeError } from '../api';
-import { DineroPipe } from '../dinero.pipe';
+import { Api } from '../api';
+import { Avisos } from '../avisos';
+import { aCentavos, DineroPipe, enDolares } from '../dinero';
 import { METODOS, ResumenCaja } from '../modelos';
+import { VerAvisos } from '../ver-avisos';
 
 @Component({
   selector: 'app-caja',
-  imports: [DineroPipe, DatePipe],
+  imports: [DineroPipe, DatePipe, VerAvisos],
+  providers: [Avisos],
   template: `
     <main>
       <h1>Caja</h1>
-      @if (error()) {
-        <p class="error" role="alert">{{ error() }}</p>
-      }
+      <app-avisos />
       @if (resumen(); as r) {
         <div class="toma">
           <section>
@@ -24,7 +24,7 @@ import { METODOS, ResumenCaja } from '../modelos';
                   <dt>Efectivo inicial</dt>
                   <dd>{{ c.inicial | dinero }}</dd>
                   @for (m of metodos; track m) {
-                    <dt>Ventas en {{ m }}</dt>
+                    <dt>Cobrado en {{ m }}</dt>
                     <dd>{{ c.ventas[m] | dinero }}</dd>
                   }
                   <dt><strong>Efectivo esperado</strong></dt>
@@ -39,13 +39,13 @@ import { METODOS, ResumenCaja } from '../modelos';
                 {{ r.abierta ? 'Efectivo contado' : 'Efectivo inicial' }}
                 <input #monto type="number" step="0.01" min="0" required />
               </label>
-              <button class="principal ancho">{{ r.abierta ? 'Cerrar caja' : 'Abrir caja' }}</button>
+              <button class="principal ancho" [disabled]="avisos.ocupado()">{{ r.abierta ? 'Cerrar caja' : 'Abrir caja' }}</button>
             </form>
             @if (r.ultima; as u) {
               <div class="tarjeta">
                 <h2>Último cierre, {{ u.cerradaEn | date: 'd MMM, HH:mm' }}</h2>
                 <p>Esperado {{ u.esperado | dinero }}, contado {{ u.contado! | dinero }}.</p>
-                <p><strong>{{ textoDiferencia(u.contado! - u.esperado) }}</strong></p>
+                <p><strong>{{ diferencia(u.contado! - u.esperado) }}</strong></p>
               </div>
             }
           </section>
@@ -53,10 +53,7 @@ import { METODOS, ResumenCaja } from '../modelos';
             <h2>Últimos movimientos</h2>
             <ul class="bitacora">
               @for (m of r.movimientos; track m.id) {
-                <li>
-                  <span class="tenue">{{ m.creadoEn | date: 'HH:mm' }} {{ m.usuario }}</span>
-                  {{ m.accion }}
-                </li>
+                <li><span class="tenue">{{ m.creadoEn | date: 'HH:mm' }} {{ m.usuario }}</span>{{ m.accion }}</li>
               } @empty {
                 <li class="tenue">Todavía no hay movimientos.</li>
               }
@@ -69,37 +66,28 @@ import { METODOS, ResumenCaja } from '../modelos';
 })
 export class Caja {
   private readonly api = inject(Api);
+  protected readonly avisos = inject(Avisos);
   protected readonly metodos = METODOS;
   protected readonly resumen = signal<ResumenCaja | null>(null);
-  protected readonly error = signal('');
 
   constructor() {
     this.cargar();
   }
 
   protected abrir(monto: string) {
-    this.ejecutar(this.api.abrirCaja(Math.round(Number(monto) * 100)));
+    this.avisos.ejecutar(this.api.abrirCaja(aCentavos(monto)), () => this.cargar());
   }
 
   protected cerrar(monto: string) {
-    this.ejecutar(this.api.cerrarCaja(Math.round(Number(monto) * 100)));
+    this.avisos.ejecutar(this.api.cerrarCaja(aCentavos(monto)), () => this.cargar());
   }
 
-  protected textoDiferencia(centavos: number) {
+  protected diferencia(centavos: number) {
     if (centavos === 0) return 'La caja cuadró.';
-    const monto = new DineroPipe().transform(Math.abs(centavos));
-    return centavos < 0 ? `Faltaron ${monto}` : `Sobraron ${monto}`;
-  }
-
-  private ejecutar(accion: Observable<unknown>) {
-    this.error.set('');
-    accion.subscribe({ next: () => this.cargar(), error: (e) => this.error.set(mensajeDeError(e)) });
+    return `${centavos < 0 ? 'Faltaron' : 'Sobraron'} ${enDolares(Math.abs(centavos))}`;
   }
 
   private cargar() {
-    this.api.caja().subscribe({
-      next: (r) => this.resumen.set(r),
-      error: (e) => this.error.set(mensajeDeError(e)),
-    });
+    this.avisos.leer(this.api.caja(), (r) => this.resumen.set(r));
   }
 }

@@ -7,6 +7,7 @@ import { IsString } from 'class-validator';
 import { Repository } from 'typeorm';
 import { Publico } from './auth.guard.js';
 import { claveCorrecta } from './claves.js';
+import type { DatosToken } from './usuario-actual.js';
 import { Usuario } from './usuario.entity.js';
 
 export class LoginDto {
@@ -36,7 +37,7 @@ export class AuthController {
     if (!u || !claveCorrecta(datos.clave, u.claveHash)) {
       throw new UnauthorizedException('Usuario o clave incorrectos');
     }
-    const token = await this.jwt.signAsync({ usuario: u.usuario, rol: u.rol });
-    return { token, usuario: u.usuario, rol: u.rol };
+    const sesion: DatosToken = { usuario: u.usuario, rol: u.rol, sucursalId: u.sucursalId, estacion: u.estacion };
+    return { ...sesion, token: await this.jwt.signAsync(sesion) };
   }
 }

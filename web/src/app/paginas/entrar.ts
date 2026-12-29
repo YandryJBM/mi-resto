@@ -11,7 +11,7 @@ import { paginaInicial, Sesion } from '../sesion';
     <main class="entrar">
       <img src="logo.svg" alt="" width="72" height="72" />
       <h1>Mi Resto</h1>
-      <p>Pedidos, cocina y caja en un solo lugar.</p>
+      <p>Pedidos, cocina, caja e inventario en un solo lugar.</p>
       <form (ngSubmit)="entrar()">
         <label>Usuario <input name="usuario" [(ngModel)]="usuario" autocomplete="username" required /></label>
         <label>Clave <input name="clave" type="password" [(ngModel)]="clave" autocomplete="current-password" required /></label>
@@ -22,7 +22,7 @@ import { paginaInicial, Sesion } from '../sesion';
       </form>
       <p class="tenue">Prueba la demo como:</p>
       <div class="fila">
-        @for (u of ['admin', 'mesero1', 'cocina1', 'cocina2']; track u) {
+        @for (u of ['admin', 'mesero1', 'cocina1', 'cocina2', 'bar1']; track u) {
           <button (click)="demo(u)">{{ u }}</button>
         }
       </div>
